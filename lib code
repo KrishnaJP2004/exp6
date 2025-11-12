@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'db_helper.dart';
+import 'workout.dart';
+
+void main() {
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  runApp(MaterialApp(
+    debugShowCheckedModeBanner: false,
+    home: const WorkoutPlannerApp(),
+  ));
+}
+
+class WorkoutPlannerApp extends StatefulWidget {
+  const WorkoutPlannerApp({super.key});
+
+  @override
+  State<WorkoutPlannerApp> createState() => _WorkoutPlannerAppState();
+}
+
+class _WorkoutPlannerAppState extends State<WorkoutPlannerApp> {
+  final workoutController = TextEditingController();
+  final coachController = TextEditingController();
+  final durationController = TextEditingController();
+  final caloriesController = TextEditingController();
+
+  List<Workout> workoutList = [];
+
+  @override
+  void initState() {
+    super.initState();
+    fetchData();
+  }
+
+  void fetchData() async {
+    final data = await DBHelper.instance.getWorkouts();
+    setState(() {
+      workoutList = data;
+    });
+  }
+
+  void addData() async {
+    if (workoutController.text.isEmpty ||
+        coachController.text.isEmpty ||
+        durationController.text.isEmpty ||
+        caloriesController.text.isEmpty) return;
+
+    final workout = Workout(
+      workoutName: workoutController.text,
+      coach: coachController.text,
+      duration: int.parse(durationController.text),
+      calories: int.parse(caloriesController.text),
+    );
+
+    await DBHelper.instance.addWorkout(workout);
+    fetchData();
+
+    workoutController.clear();
+    coachController.clear();
+    durationController.clear();
+    caloriesController.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text("Workout Routine Planner (SQLite)"),
+        backgroundColor: Colors.green,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            TextField(
+              controller: workoutController,
+              decoration: const InputDecoration(labelText: "Workout Name"),
+            ),
+            TextField(
+              controller: coachController,
+              decoration: const InputDecoration(labelText: "Coach Name"),
+            ),
+            TextField(
+              controller: durationController,
+              decoration: const InputDecoration(labelText: "Duration (minutes)"),
+              keyboardType: TextInputType.number,
+            ),
+            TextField(
+              controller: caloriesController,
+              decoration: const InputDecoration(labelText: "Calories Burned"),
+              keyboardType: TextInputType.number,
+            ),
+
+            const SizedBox(height: 10),
+
+            ElevatedButton(
+              onPressed: addData,
+              child: const Text("Add Workout"),
+            ),
+
+            const SizedBox(height: 20),
+
+            Expanded(
+              child: ListView.builder(
+                itemCount: workoutList.length,
+                itemBuilder: (context, index) {
+                  final item = workoutList[index];
+                  return Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.fitness_center, color: Colors.green),
+                      title: Text(item.workoutName),
+                      subtitle: Text(
+                        "Coach: ${item.coach}\n"
+                        "Duration: ${item.duration} mins\n"
+                        "Calories: ${item.calories}",
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
